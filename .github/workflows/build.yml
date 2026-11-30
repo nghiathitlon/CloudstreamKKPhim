@@ -32,29 +32,50 @@ jobs:
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 7.5.1
 
-      - name: Build plugins
+      - name: Build KKPhimProvider
         run: |
           chmod +x gradlew
           ./gradlew KKPhimProvider:make
 
-      - name: Collect built plugins
+      - name: Prepare builds branch
         run: |
-          mkdir -p built-plugins
-          find . -name "*.cs3" -path "*/build/*" -exec cp {} built-plugins/ \;
-          ls -la built-plugins/
+          mkdir -p builds
+          find . -name "*.cs3" -path "*/build/*" -exec cp {} builds/ \;
+          ls -la builds/
 
-      - name: Upload plugins as artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloudstream-plugins
-          path: built-plugins/*.cs3
-          if-no-files-found: error
+          # Generate plugins.json
+          cat > builds/plugins.json << 'EOJSON'
+          [
+            {
+              "iconUrl": "https://www.google.com/s2/favicons?domain=kkphim.com&sz=%size%",
+              "apiVersion": 1,
+              "repositoryUrl": "https://github.com/${{ github.repository }}",
+              "fileSize": 0,
+              "status": 1,
+              "language": "vi",
+              "authors": ["Claude", "nghiathitlon"],
+              "tvTypes": ["Movie", "TvSeries", "Anime", "AsianDrama"],
+              "version": 1,
+              "internalName": "KKPhimProvider",
+              "description": "KKPhim - Xem Phim Online Full HD Vietsub (phimapi.com)",
+              "url": "https://raw.githubusercontent.com/${{ github.repository }}/builds/KKPhimProvider.cs3",
+              "name": "KKPhim"
+            }
+          ]
+          EOJSON
 
-      - name: Create Release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+          # Update fileSize in plugins.json
+          if [ -f builds/KKPhimProvider.cs3 ]; then
+            SIZE=$(stat -c%s builds/KKPhimProvider.cs3)
+            sed -i "s/\"fileSize\": 0/\"fileSize\": $SIZE/" builds/plugins.json
+          fi
+
+          cat builds/plugins.json
+
+      - name: Deploy to builds branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: "Build ${{ github.run_number }}"
-          files: built-plugins/*.cs3
-          generate_release_notes: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./builds
+          publish_branch: builds
+          force_orphan: true
