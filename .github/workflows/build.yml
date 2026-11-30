@@ -1,0 +1,60 @@
+name: Build CloudStream Plugins
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: "build"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: 11
+          distribution: adopt
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 7.5.1
+
+      - name: Build plugins
+        run: |
+          chmod +x gradlew
+          ./gradlew KKPhimProvider:make
+
+      - name: Collect built plugins
+        run: |
+          mkdir -p built-plugins
+          find . -name "*.cs3" -path "*/build/*" -exec cp {} built-plugins/ \;
+          ls -la built-plugins/
+
+      - name: Upload plugins as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudstream-plugins
+          path: built-plugins/*.cs3
+          if-no-files-found: error
+
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "Build ${{ github.run_number }}"
+          files: built-plugins/*.cs3
+          generate_release_notes: true

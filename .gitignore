@@ -1,0 +1,15 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+/build
+*/build
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.cs3
+!extension-repo/plugins/*.cs3
+cs3_analysis/
+extension-repo/
