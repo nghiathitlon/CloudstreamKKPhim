@@ -23,34 +23,42 @@ jobs:
           java-version: 17
           distribution: temurin
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        env:
+          SKIP_JDK_VERSION_CHECK: true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 7.5.1
 
-      - name: Build KKPhimProvider
+      - name: Build plugins
         run: |
           chmod +x gradlew
           ./gradlew KKPhimProvider:make
 
-      - name: Prepare builds branch
+      - name: Collect built plugins
         run: |
           mkdir -p builds
           find . -name "*.cs3" -path "*/build/*" -exec cp {} builds/ \;
           ls -la builds/
 
-          # Generate plugins.json
-          cat > builds/plugins.json << 'EOJSON'
+      - name: Generate plugins.json
+        run: |
+          SIZE=0
+          if [ -f builds/KKPhimProvider.cs3 ]; then
+            SIZE=$(stat -c%s builds/KKPhimProvider.cs3)
+          fi
+
+          cat > builds/plugins.json << EOF
           [
             {
               "iconUrl": "https://www.google.com/s2/favicons?domain=kkphim.com&sz=%size%",
               "apiVersion": 1,
               "repositoryUrl": "https://github.com/${{ github.repository }}",
-              "fileSize": 0,
+              "fileSize": $SIZE,
               "status": 1,
               "language": "vi",
               "authors": ["Claude", "nghiathitlon"],
@@ -62,13 +70,7 @@ jobs:
               "name": "KKPhim"
             }
           ]
-          EOJSON
-
-          # Update fileSize in plugins.json
-          if [ -f builds/KKPhimProvider.cs3 ]; then
-            SIZE=$(stat -c%s builds/KKPhimProvider.cs3)
-            sed -i "s/\"fileSize\": 0/\"fileSize\": $SIZE/" builds/plugins.json
-          fi
+          EOF
 
           cat builds/plugins.json
 
