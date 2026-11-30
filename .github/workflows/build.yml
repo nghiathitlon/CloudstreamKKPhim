@@ -30,7 +30,7 @@ jobs:
           echo "/opt/gradle-7.5.1/bin" >> $GITHUB_PATH
 
       - name: Build plugins
-        run: gradle KKPhimProvider:make --stacktrace
+        run: gradle KKPhimProvider:make --no-daemon --stacktrace
         env:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
